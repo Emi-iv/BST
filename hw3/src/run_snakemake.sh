@@ -4,6 +4,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
 #SBATCH --output=logs/snakemake_%j.log
+#SBATCH --time=1-00:00:00
 
 #Paleidžia visą snakemake darbo eigą kapi SLURM darbą
 #Paleidimas iš ~/BST/hw3: sbatch src/run_snakemake.sh
