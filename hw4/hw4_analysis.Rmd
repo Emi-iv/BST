@@ -1,0 +1,43 @@
+---
+title: "HW4. Diferencinė genų raiška ir funkcinė analizė"
+author: "Emilija Ivanauskaitė"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+# knitr nustatymai: rodyti kodą, slėpti paketų pranešimus
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 8, fig.height = 5)
+set.seed(42)                                   # atkartojamumas
+dir.create("results", showWarnings = FALSE)    # aplankas rezultatų lentelėms
+```
+
+# 0. Paketai ir duomenys
+
+```{r packages}
+library(tidyverse)        # duomenų tvarkymas ir ggplot2
+library(DESeq2)           # diferencinė raiška, normalizavimas, VST
+library(tximport)         # kallisto -> genų lygis
+library(org.Hs.eg.db)     # genų ID konvertavimas
+library(AnnotationDbi)    # mapIds()
+library(pheatmap)         # heatmap'ai
+library(clusterProfiler)  # ORA ir GSEA
+library(enrichplot)       # praturtinimo grafikai
+library(msigdbr)          # MSigDB Hallmark rinkiniai
+```
+
+```{r load-data}
+#read.delim = tab failas; row.names = 1 -> 1 stulpelis tampa eilučių vardais
+counts <- read.delim("data/DEG_data_lung_V2.tsv", row.names = 1, check.names = FALSE)
+meta   <- read.csv("metadata.csv")
+rownames(meta) <- meta$sample
+
+dim(counts) # genai x mėginiai
+all(colnames(counts) == meta$sample) # TRUE = tvarka sutampa
+table(meta$donor, meta$treatment) # mėginių skaičius grupėse
+```
