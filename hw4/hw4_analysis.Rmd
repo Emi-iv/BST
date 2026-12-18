@@ -57,7 +57,17 @@ marker_table <- t(counts[marker_ids, ]) # t() = transponuoti: mėginiai -> eilut
 colnames(marker_table) <- marker_symbols
 cbind(meta[, c("donor", "treatment")], marker_table)
 ```
-INTERPRETACIJA: visų donoro N061011 mėginių XIST raiška aukšta, o RPS4Y1 ~ 0 moterys. Kiti trys donorai - vyrai. Kiekvieno donoro mėginiai rodo vienodą lytį, todėl mėginiai teisingai priskirti donorams. Donorų N61311 ir N061011 mėginiuose pažymėta dex ir alb_dex, gliokortikoidų markerių raiška 10-100 kartų didesnė nei kontrolėje kaip ir tikėtasi. Tačiau donorų N052611 ir N080611 aukšti markeriai yra mėginiuose pažymėtuose alb (GSM1275868, GSM1275872), o mėginiai, pažymėti alb_dex (GSM1275869, GSM1275873), turi beveik kontrolės lygį. Tai rodo, kadšių mėginių alb ir alb_dex etiketės greičiausiai sukeistos. Tą patį matauir savo HW3 duomenyse: SRR1039514 (GSM1275868) featureCounts FKBP5 = 8 086.Toliau 1 dalyje naudojau pataisytas etiketes ('treatment_checked'). Kontrolės ir dex mėginiai naudojami 2 daliai su GEO sutampa.
+INTERPRETACIJA: visų donoro N061011 mėginių XIST raiška aukšta, o RPS4Y1 ~ 0 moterys.
+Kiti trys donorai - vyrai. Kiekvieno donoro mėginiai rodo vienodą lytį, todėl mėginiai
+teisingai priskirti donorams. Donorų N61311 ir N061011 mėginiuose pažymėta dex
+ir alb_dex, gliokortikoidų markerių raiška 10-100 kartų didesnė nei kontrolėje
+kaip ir tikėtasi. Tačiau donorų N052611 ir N080611 aukšti markeriai yra mėginiuose
+pažymėtuose alb (GSM1275868, GSM1275872), o mėginiai, pažymėti alb_dex
+(GSM1275869, GSM1275873), turi beveik kontrolės lygį. Tai rodo, kadšių mėginių alb
+ir alb_dex etiketės greičiausiai sukeistos. Tą patį matauir savo HW3 duomenyse:
+SRR1039514 (GSM1275868) featureCounts FKBP5 = 8 086.Toliau 1 dalyje naudojau
+pataisytas etiketes ('treatment_checked'). Kontrolės ir dex mėginiai naudojami
+2 daliai su GEO sutampa.
 ```{r fix-labels}
 # Pataisytos etiketės pagal deksametazono markerius (GEO etiketės lieka stulpelyje treatment)
 meta$treatment_checked <- meta$treatment
@@ -94,9 +104,12 @@ colSums(fc_mat) / 1e6 # priskirta porų, mln. (turi sutapti su HW3 summary)
 ```
 ## 1.2 HW3 kallisto rezultatai (tximport)
 
-kallisto įvertino transkriptų raišką, todėl tximport sumuoja ją iki genų lygio. Tam reikia
-lentelės transkriptas -> genas (tx2gene). GENCODE transkripto pavadinime yra ir geno ID (antras laukas po |), todėl tx2gene sudarau iš jo.
-Transkriptų skaičiai -> pagal pavadinimą sužinome, kuriam genui priklauso kiekvienas transkriptas -> tximport juos sudeda -> gauname genų lentelę, tokią kaip featureCounts.
+kallisto įvertino transkriptų raišką, todėl tximport sumuoja ją iki genų lygio.
+Tam reikia
+lentelės transkriptas -> genas (tx2gene). GENCODE transkripto pavadinime yra ir
+geno ID (antras laukas po |), todėl tx2gene sudarau iš jo.
+Transkriptų skaičiai -> pagal pavadinimą sužinome, kuriam genui priklauso kiekvienas
+transkriptas -> tximport juos sudeda -> gauname genų lentelę, tokią kaip featureCounts.
 ```{r hw3-kallisto}
 hw3_samples <- c("SRR1039508", "SRR1039509", "SRR1039512", "SRR1039514")
 
@@ -255,15 +268,30 @@ p2 <- ggplot(df, aes(fc, kallisto)) +
   theme_bw()
 gridExtra::grid.arrange(p1, p2, ncol = 2) # du grafikai šalia
 ```
-INTERPRETACCIJA: Visi trys metodai tiems patiems mėginiams duoda labai panašius rezultatus. Bibliotekos dydis visuose mėginiuose yra featureCounts < kallisto ~ pateikta matrica (featureCounts ~10 % mažesnis), tačiau mėginių tarpusavio santykis išlieka toks pat.
+INTERPRETACCIJA: Visi trys metodai tiems patiems mėginiams duoda labai panašius
+rezultatus. Bibliotekos dydis visuose mėginiuose yra featureCounts < kallisto
+~ pateikta matrica (featureCounts ~10 % mažesnis), tačiau mėginių tarpusavio
+santykis išlieka toks pat.
 
-Aptiktų genų skaičius: featureCounts ~17,6–18,3 tūkst., pateikta ~18,7–19,3 tūkst., kallisto ~19,0–19,8 tūkst. Iš 100 labiausiai ekspresuojamų genų sutampa 88–97, o Spearman koreliacija tarp metodų 0,95–0,97. Taškinėse diagramose dideli skaičiai išsidėstę palei y = x liniją, o didžiausia sklaida mažai ekspresuojamuose genuose.
+Aptiktų genų skaičius: featureCounts ~17,6–18,3 tūkst., pateikta ~18,7–19,3 tūkst.,
+kallisto ~19,0–19,8 tūkst. Iš 100 labiausiai ekspresuojamų genų sutampa 88–97,
+o Spearman koreliacija tarp metodų 0,95–0,97. Taškinėse diagramose dideli skaičiai
+išsidėstę palei y = x liniją, o didžiausia sklaida mažai ekspresuojamuose genuose.
 
-Pagrindinė skirtumų priežastis: skirtingas dviprasmių skaitinių tvarkymas: featureCounts atmeta skaitinius, kurie tinka kelioms genomo vietoms ar keliems persidengiantiems genams (HW3 tai sudarė ~17–19 % porų), o kallisto juos tikimybiškai paskirsto tarp transkriptų. Todėl kallisto priskiria daugiau skaitinių ir daugiau genų gauna nedidelį teigiamą skaičių. Pateikta matrica gauta kita darbo eiga (kita anotacija ir nustatymai), todėl jos skaičiai taip pat šiek tiek skiriasi. Kadangi skirtumai daugiausia susiję su mažai ekspresuojamais genais, o bibliotekos dydžio skirtumus pašalina normalizavimas, metodai tarpusavyje dera.
+Pagrindinė skirtumų priežastis: skirtingas dviprasmių skaitinių tvarkymas:
+featureCounts atmeta skaitinius, kurie tinka kelioms genomo vietoms ar keliems
+persidengiantiems genams (HW3 tai sudarė ~17–19 % porų), o kallisto juos tikimybiškai
+paskirsto tarp transkriptų. Todėl kallisto priskiria daugiau skaitinių ir daugiau
+genų gauna nedidelį teigiamą skaičių. Pateikta matrica gauta kita darbo eiga
+(kita anotacija ir nustatymai), todėl jos skaičiai taip pat šiek tiek skiriasi
+. Kadangi skirtumai daugiausia susiję su mažai ekspresuojamais genais, o bibliotekos
+dydžio skirtumus pašalina normalizavimas, metodai tarpusavyje dera.
 
 ## 1.5 Normalizavimas, koreliacijos ir PCA
 
-Prieš PCA ir koreliacijas skaičius transformuoju VST (variance stabilizing transformation): ji pašalina bibliotekos dydžio įtaką ir sumažina labai ekspresuojamų genų dominavimą. Paliekami genai, turintys >= 10 skaitinių bent 4 profiliuose.
+Prieš PCA ir koreliacijas skaičius transformuoju VST (variance stabilizing transformation):
+ji pašalina bibliotekos dydžio įtaką ir sumažina labai ekspresuojamų genų dominavimą.
+Paliekami genai, turintys >= 10 skaitinių bent 4 profiliuose.
 
 ```{r vst-all}
 # DESeq2 objektas: skaičiai + metaduomenys; design ~ 1 (jokių grupių tik apžvalgai)
@@ -326,19 +354,46 @@ ggplot(pca_prov, aes(PC1, PC2, colour = treatment, shape = donor)) +
   theme_bw()
 ```
 INTERPRETACIJA: 
-**Kaip grupuojasi mėginiai.** Visų 24 profilių PCA ir koreliacijų heatmap mėginiai pirmiausia grupuojasi pagal kiekybinio įvertinimo metodą: susidaro trys atskiros grupės (pateikta matrica, mano featureCounts, mano kallisto). Metodo viduje mėginiai grupuojasi pagal deksametazono buvimą ir donorą: heatmap'e poras sudaro to paties donoro control + alb ir dex + alb_dex mėginiai. Tai patvirtina ir pataisytas etiketes (pvz., GSM1275868 poroje su GSM1275867, o GSM1275869 – su GSM1275866).
+**Kaip grupuojasi mėginiai.** Visų 24 profilių PCA ir koreliacijų heatmap
+mėginiai pirmiausia grupuojasi pagal kiekybinio įvertinimo metodą: susidaro trys
+atskiros grupės (pateikta matrica, mano featureCounts, mano kallisto). Metodo
+viduje mėginiai grupuojasi pagal deksametazono buvimą ir donorą: heatmap'e
+poras sudaro to paties donoro control + alb ir dex + alb_dex mėginiai. Tai
+patvirtina ir pataisytas etiketes (pvz., GSM1275868 poroje su GSM1275867,
+o GSM1275869 – su GSM1275866).
 
-**Kokie veiksniai paaiškina didžiausius skirtumus. PC1 ir PC2 dalis.** Visų 24 profilių PCA PC1 (65,9 %) ir PC2 (15,4 %) lemia metodas: PC1 atskiria pateiktą matricą nuo mano HW3 duomenų, PC 2 – featureCounts nuo kallisto. Atlikus PCA tik su pateikta matrica (16 mėginių), PC1 (41,3 %) atskiria mėginius su deksametazonu ir be jo, o PC2 (28,0 %) – donorus (labiausiai išsiskiria N080611 ir N061011). Albuterolio poveikis beveik nematomas: alb mėginiai yra šalia savo donoro kontrolės, alb_dex – šalia dex.
+**Kokie veiksniai paaiškina didžiausius skirtumus. PC1 ir PC2 dalis.**
+Visų 24 profilių PCA PC1 (65,9 %) ir PC2 (15,4 %) lemia metodas: PC1 atskiria
+pateiktą matricą nuo mano HW3 duomenų, PC 2 – featureCounts nuo kallisto. Atlikus
+PCA tik su pateikta matrica (16 mėginių), PC1 (41,3 %) atskiria mėginius su
+deksametazonu ir be jo, o PC2 (28,0 %) – donorus (labiausiai išsiskiria N080611
+ir N061011). Albuterolio poveikis beveik nematomas: alb mėginiai yra šalia savo
+donoro kontrolės, alb_dex – šalia dex.
 
-**Galimos išskirtys.** Išskirčių nėra: kiekvienas mėginys yra ten, kur tikimasi pagal donorą ir deksametazono buvimą, o visos koreliacijos > 0,9. Prieš tai pastebėtas neatitikimas (GSM1275868/69, GSM1275872/73) yra metaduomenų, o ne pačių duomenų problema; pataisius etiketes šie mėginiai grupuojasi teisingai.
+**Galimos išskirtys.** Išskirčių nėra: kiekvienas mėginys yra ten, kur tikimasi
+pagal donorą ir deksametazono buvimą, o visos koreliacijos > 0,9. Prieš tai pastebėtas
+neatitikimas (GSM1275868/69, GSM1275872/73) yra metaduomenų, o ne pačių duomenų
+problema; pataisius etiketes šie mėginiai grupuojasi teisingai.
 
-**Kaip metodai veikia rezultatus.** Metodo efektas yra sisteminis (batch): skirtingos darbo eigos (anotacija, sulyginimas, dviprasmių skaitinių tvarkymas) kai kuriuos genus skaičiuoja sistemingai skirtingai, todėl kartu analizuojant duomenis iš skirtingų šaltinių metodo skirtumai nustelbia biologinius. Metodo viduje biologinis signalas išlieka toks pat (dex ir kontrolė atsiskiria visais trimis metodais).
+**Kaip metodai veikia rezultatus.** Metodo efektas yra sisteminis (batch):
+skirtingos darbo eigos (anotacija, sulyginimas, dviprasmių skaitinių tvarkymas)
+kai kuriuos genus skaičiuoja sistemingai skirtingai, todėl kartu analizuojant
+duomenis iš skirtingų šaltinių metodo skirtumai nustelbia biologinius. Metodo
+viduje biologinis signalas išlieka toks pat (dex ir kontrolė atsiskiria visais trimis metodais).
 
-**Išvados apie duomenų kokybę.** Duomenys yra geros kokybės ir nuoseklūs: visi trys metodai tam pačiam mėginiui duoda labai panašius rezultatus (Spearman 0,95–0,97), biologiniai veiksniai (deksametazonas, donoras) aiškiai matomi, išskirčių nėra. Tačiau duomenų iš skirtingų kiekybinio įvertinimo darbo eigų negalima tiesiog sujungti vienai analizei – tam reikėtų pataisyti batch efektą arba visus mėginius apdoroti ta pačia darbo eiga.
+**Išvados apie duomenų kokybę.** Duomenys yra geros kokybės ir nuoseklūs: visi
+trys metodai tam pačiam mėginiui duoda labai panašius rezultatus (Spearman 0,95–0,97),
+biologiniai veiksniai (deksametazonas, donoras) aiškiai matomi, išskirčių nėra.
+Tačiau duomenų iš skirtingų kiekybinio įvertinimo darbo eigų negalima tiesiog
+sujungti vienai analizei – tam reikėtų pataisyti batch efektą arba visus mėginius
+apdoroti ta pačia darbo eiga.
 
 # 2. Diferencinė raiška: deksametazonas vs kontrolė
 
-**Biologinis klausimas:** kurių genų raiška kvėpavimo takų lygiųjų raumenų ląstelėse statistiškai reikšmingai pasikeičia po 18 val. poveikio 1 µM deksametazonu, palyginus su negydytomis ląstelėmis? Modelis ~ treatment neatsižvelgia į donorą (kaip reikalauja užduotis), todėl lyginami tiesiog grupių vidurkiai.
+**Biologinis klausimas:** kurių genų raiška kvėpavimo takų lygiųjų raumenų ląstelėse 
+statistiškai reikšmingai pasikeičia po 18 val. poveikio 1 µM deksametazonu, palyginus
+su negydytomis ląstelėmis? Modelis ~ treatment neatsižvelgia į donorą (kaip reikalauja
+užduotis), todėl lyginami tiesiog grupių vidurkiai.
 
 ```{r deseq2}
 # 1)Tik kontrolės ir dex mėginiai (šiems GEO etiketės teisingos)
@@ -382,11 +437,11 @@ log2(dex / kontrolė); lfcSE – jo standartinė paklaida; stat – Wald statist
 ```{r deg-table}
 # Rezultatai -> lentelė su genų vardais
 res_df <- as.data.frame(res) %>%
-  rownames_to_column("entrez") %>%                       # eilučių vardai -> stulpelis
+  rownames_to_column("entrez") %>% # eilučių vardai -> stulpelis
   mutate(symbol = mapIds(org.Hs.eg.db, keys = entrez, keytype = "ENTREZID",
                          column = "SYMBOL", multiVals = "first"),
          log2FC_shrunk = res_shr[entrez, "log2FoldChange"]) %>%
-  arrange(padj)                                          # nuo reikšmingiausio
+  arrange(padj) # nuo reikšmingiausio
 
 # DEG kriterijai: padj < 0.05 (FDR 5 %) ir |log2FC| > 1 (bent 2 kartų pokytis)
 padj_cut <- 0.05
@@ -395,7 +450,7 @@ res_df <- res_df %>%
   mutate(DEG = case_when(
     padj < padj_cut & log2FoldChange >  lfc_cut ~ "up",
     padj < padj_cut & log2FoldChange < -lfc_cut ~ "down",
-    TRUE ~ "ns"))                                        # kiti – nereikšmingi
+    TRUE ~ "ns")) # kiti – nereikšmingi
 table(res_df$DEG)
 
 write.csv(res_df, "results/DESeq2_dex_vs_control_all.csv", row.names = FALSE)
@@ -411,3 +466,118 @@ INTERPRETACIJA:
 Po filtravimo ištirta 16 802 genų. Size factors (0,69–1,30) rodo, kad mėginių sekoskaitos gylis skiriasi iki ~2 kartų – DESeq2 tai pataiso normalizuodamas. Esant padj < 0,05, deksametazonas pakeitė 3 220 genų raišką (1 821 padidėjo, 1 399 sumažėjo), o 31 genas pašalintas kaip turintis išskirčių (Cook's distance) 
 
 DEG atrinkau pagal du kriterijus: padj < 0,05 (Benjamini-Hochberg pataisa daugybiniam testavimui; klaidingų atradimų dalis <= 5 %) ir |log2FC| > 1 (bent 2 kartų pokytis), kad liktų ne tik statistiškai, bet ir biologiškai reikšmingi pokyčiai. Taip gauti 884 DEG: 477 padidėję ir 407 sumažėję. Tarp reikšmingiausių yra klasikiniai gliukokortikoidų taikiniai FKBP5 (log2FC = 3,9), PER1 (3,2) ir DUSP1 (3,0), taip pat metalotioneinai MT1X ir MT2A tai patvirtina, kad analizė aptinka laukiamą deksametazono poveikį.
+
+## 2.1 Vizualizacijos
+
+```{r lfc-distribution}
+# Visų ištirtų genų log2FC pasiskirstymas, spalva – DEG kategorija
+ggplot(filter(res_df, !is.na(padj)), aes(log2FoldChange, fill = DEG)) +
+  geom_histogram(bins = 100) +
+  geom_vline(xintercept = c(-lfc_cut, lfc_cut), linetype = "dashed") +
+  scale_fill_manual(values = c(down = "steelblue", ns = "grey70", up = "firebrick")) +
+  labs(title = "log2 pokyčio (dex / kontrolė) pasiskirstymas",
+       x = "log2FoldChange", y = "Genų skaičius", fill = "DEG") +
+  theme_bw()
+```
+
+```{r volcano}
+genes_of_interest <- c("FKBP5", "DUSP1", "CRISPLD2", "ZBTB16", "PER1", "KLF15", "TSC22D3")
+
+# x = pokyčio dydis, y = reikšmingumas (-log10, kad mažos padj būtų viršuje)
+ggplot(filter(res_df, !is.na(padj)),
+       aes(log2FoldChange, -log10(padj), colour = DEG)) +
+  geom_point(alpha = 0.5, size = 1) +
+  geom_vline(xintercept = c(-lfc_cut, lfc_cut), linetype = "dashed") +   # log2FC ribos
+  geom_hline(yintercept = -log10(padj_cut), linetype = "dashed") + # padj riba
+  geom_text(data = filter(res_df, symbol %in% genes_of_interest), # užrašai genams
+            aes(label = symbol), colour = "black", vjust = -0.7, size = 3) +
+  scale_colour_manual(values = c(down = "steelblue", ns = "grey70", up = "firebrick")) +
+  labs(title = "Volcano plot: deksametazonas vs kontrolė",
+       x = "log2FoldChange", y = "-log10(padj)", colour = "DEG") +
+  theme_bw()
+```
+
+```{r heatmap-degs, fig.height=8}
+# blind = FALSE: VST žino dizainą (tinka po DE analizės)
+vsd <- vst(dds, blind = FALSE)
+
+top_genes <- res_df %>% filter(DEG != "ns") %>% slice_min(padj, n = 40) # 40 mažiausių padj
+mat <- assay(vsd)[top_genes$entrez, ]
+rownames(mat) <- top_genes$symbol
+
+# z reikšmės kiekvienam genui: scale() veikia stulpelius, todėl t() -> scale -> t()
+mat <- t(scale(t(mat)))
+
+pheatmap(mat,
+         annotation_col = as.data.frame(colData(vsd)[, c("treatment", "donor")]),
+         main = "40 reikšmingiausių DEG (VST, z-reikšmės)",
+         fontsize_row = 7)
+```
+
+```{r boxplots, fig.width=10}
+sel <- res_df %>% filter(symbol %in% c("FKBP5", "DUSP1", "CRISPLD2"))
+
+# Normalizuoti skaičiai (padalinti iš size factors)
+norm <- counts(dds, normalized = TRUE)[sel$entrez, ]
+rownames(norm) <- sel$symbol
+
+# Iš „plataus“ formato (genai stulpeliuose) į „ilgą“ (genas, reikšmė) reikia facet_wrap
+plot_df <- as.data.frame(t(norm)) %>%
+  rownames_to_column("sample") %>%
+  left_join(meta_dex, by = "sample") %>%
+  pivot_longer(all_of(unname(sel$symbol)), names_to = "gene", values_to = "count")
+
+ggplot(plot_df, aes(treatment, count, fill = treatment)) +
+  geom_boxplot(outlier.shape = NA, alpha = 0.6) +
+  geom_point(aes(colour = donor), size = 2.5, position = position_jitter(width = 0.1)) +
+  facet_wrap(~ gene, scales = "free_y") + # atskiras langelis kiekvienam genui
+  scale_y_log10() +
+  labs(title = "Pasirinktų genų raiška (normalizuoti skaičiai)",
+       x = "Poveikis", y = "Normalizuotas skaičius (log10 skalė)",
+       fill = "Poveikis", colour = "Donoras") +
+  theme_bw()
+```
+INTERPRETACIJA:
+**log2FC pasiskirstymas.** Daugumos genų log2FC artimas 0 – deksametazonas
+jų raiškos nekeičia. DEG yra pasiskirstymo uodegose už +-1 ribos. Pasiskirstymas
+asimetriškas: padidėjusių genų uodega ilgesnė (log2FC iki ~10) nei sumažėjusių
+(iki ~-6), t. y. deksametazonas stipriau aktyvuoja nei slopina genus.
+
+**Volcano plot** rodo kiekvieno geno pokyčio dydį (x) ir reikšmingumą (y);
+DEG yra už brūkšninių ribų (|log2FC| > 1, padj < 0,05). Reikšmingiausi ir didžiausi
+pokyčiai yr tarp padidėjusių genų. Visi Himes ir kt. (2014) minimi gliukokortikoidų
+reguliuojami genai (PER1, DUSP1, FKBP5, KLF15, TSC22D3, ZBTB16, CRISPLD2) yra tarp
+stipriai padidėjusi, didžiausias pokytis ZBTB16 (log2FC = 7,2, ~145 kartai).
+
+**Heatmap** (40 reikšmingiausių DEG, z reikšmės) visiškai atskiria kontrolės ir
+deksametazono mėginius, o visų keturių donorų raiška kinta ta pačia kryptimi.
+Viršutinė genų grupė sumažėja – tarp jų uždegimo genai TSLP (astmai svarbus citokinas)
+ir VCAM1(adhezijos molekulė, pritraukianti imunines ląsteles). Apatinė grupė padidėja
+tarp jų FKBP5, PER1, DUSP1, KLF15, MT2A. Tai atitinka priešuždegiminį gliukokortikoidų poveikį.
+
+**Boxplot – pasirinkti genai:**
+- **FKBP5** (~15 kartų) – klasikinis gliukokortikoidų receptoriaus taikinys ir neigiamo
+  grįžtamojo ryšio reguliatorius; dažnai naudojamas kaip deksametazono poveikio žymuo
+  (jį mačiau ir HW3 IGV vaizde).
+- **DUSP1** (~8 kartai) – fosfatazė, išjungianti MAPK kinazes, per kurias perduodami
+  uždegimo signalai, vienas pagrindinių gliukokortikoidų priešuždegiminio veikimo mechanizmų.
+- **CRISPLD2** (~7 kartai) – pagrindinis Himes ir kt. (2014) atradimas: jo nutildymas
+  padidino uždegiminių citokinų IL6 ir IL8 raišką, o jo variantai siejami su atsparumu
+  inhaliuojamiems steroidams.
+Visų trijų genų raiška padidėjo visiems donorams, tačiau atsako dydis skiriasi:
+donoro N080611 atsakas silpniausias.
+
+**Analizės ribotumai:**
+- Maža imtis: tik 4 mėginiai grupėje, todėl ribota statistinė galia ir nedideli
+  pokyčiai gali likti neaptikti.
+- Modelis ~ treatment neatsižvelgia į donorą, nors PCA parodė, kad donoras yra antras
+  pagal svarbą variacijos šaltinis, suporuotas modelis (~ donor + treatment) sumažintų
+  likutinę variaciją.
+- Pirminės skirtingų žmonių ląstelės reaguoja nevienodai (pvz., N080611).
+- Viena koncentracija (1 µM) ir vienas laiko taškas (18 val.): nematoma dinamika ir
+  ankstyvieji ar vėlyvieji atsakai.
+- mRNR raiškos pokytis nebūtinai atspindi baltymo kiekį ar funkciją.
+- DEG riba |log2FC| > 1 yra sutartinė: genai su mažesniu, bet reikšmingu pokyčiu
+  neįtraukiami į DEG sąrašą.
+  
+  
