@@ -580,4 +580,84 @@ donoro N080611 atsakas silpniausias.
 - DEG riba |log2FC| > 1 yra sutartinė: genai su mažesniu, bet reikšmingu pokyčiu
   neįtraukiami į DEG sąrašą.
   
-  
+# 3. Funkcinė analizė
+
+## 3.1 ORA (GO Biological Process)
+
+**ORA** tikrina, ar tarp DEG kurio nors GO biologinio proceso genų yra daugiau, nei
+tikėtųsi atsitiktinai (hipergeometrinis testas, BH pataisa). DEG atrinkti pagal 2 dalies
+kriterijus (padj < 0,05 ir |log2FC| > 1). padidėję ir sumažėję genai analizuoti atskirai,
+nes jie gali dalyvauti skirtinguose procesuose.
+**Fonas (universe)** – visi DESeq2 ištirti
+genai (praėję filtrą ir turintys padj), nes tik iš jų galėjo būti išrinkti DEG.
+
+```{r ora}
+# Genų sąrašai (Entrez ID)
+universe   <- res_df %>% filter(!is.na(padj)) %>% pull(entrez) # pull = stulpelis -> vektorius
+up_genes   <- res_df %>% filter(DEG == "up")   %>% pull(entrez)
+down_genes <- res_df %>% filter(DEG == "down") %>% pull(entrez)
+length(universe); length(up_genes); length(down_genes)
+
+# compareCluster: ta pati ORA abiem grupėms (up ir down) vienu metu
+ora_cmp <- compareCluster(geneClusters = list(up = up_genes, down = down_genes),
+                          fun = "enrichGO",
+                          OrgDb = org.Hs.eg.db, keyType = "ENTREZID",
+                          ont = "BP",# Biological Process
+                          universe = universe, # fonas
+                          pAdjustMethod = "BH", pvalueCutoff = 0.05,
+                          readable = TRUE) # Entrez -> genų vardai
+ora_df <- as.data.frame(ora_cmp)
+table(ora_df$Cluster) # kiek procesų kiekvienai grupei
+write.csv(ora_df, "results/ORA_GO_BP_up_down.csv", row.names = FALSE)
+
+# Reikšmingiausi procesai kiekvienai grupei
+ora_df %>% group_by(Cluster) %>% slice_min(p.adjust, n = 10) %>%
+  select(Cluster, Description, GeneRatio, p.adjust)
+```
+
+**ORA stulpeliai:** Description – GO procesas, GeneRatio – kiek DEG priklauso procesui
+/ kiek iš viso DEG turi GO anotaciją, BgRatio – tas pats fone, p.adjust - pataisyta
+p reikšmė, geneID – DEG, priklausantys procesui.
+
+```{r ora-dotplot, fig.width=9, fig.height=7}
+# Taško dydis = genų skaičius, spalva = p.adjust, x = grupė (up / down)
+dotplot(ora_cmp, showCategory = 10) +
+  ggtitle("GO BP praturtinimas: padidėję vs sumažėję genai")
+```
+
+```{r ora-network, fig.width=10, fig.height=8}
+# ORA tik padidėjusiems genams – tinklo ir stulpelių grafikams
+ora_up <- enrichGO(gene = up_genes, OrgDb = org.Hs.eg.db, keyType = "ENTREZID",
+                   ont = "BP", universe = universe, pAdjustMethod = "BH",
+                   pvalueCutoff = 0.05, readable = TRUE)
+
+# Terminų panašumas (bendri genai) – reikalingas emapplot
+ora_up <- pairwise_termsim(ora_up)
+
+# Tinklas: susiję procesai (turintys bendrų genų) sujungti linijomis
+emapplot(ora_up, showCategory = 20) +
+  ggtitle("Padidėjusių genų GO BP procesų tinklas")
+
+# Stulpelinė diagrama: 15 reikšmingiausių procesų
+barplot(ora_up, showCategory = 15) +
+  ggtitle("Padidėjusių genų GO BP (15 reikšmingiausių)")
+```
+INTERPRETACIJA: Fonas – 16 771 DESeq2 ištirtas genas. Padidėjusiems DEG praturtinti 97 GO BP
+procesai, sumažėjusiems – 140, ir šios grupės dalyvauja skirtinguose procesuose.
+
+Padidėję genai daugiausia susiję su ląstelių atsaku į hormonus („cellular response to
+hormone stimulus“, 36 genai) – tai tiesiogiai atitinka deksametazono, kaip steroidinio
+hormono, poveikį. Taip pat praturtinti ląstelių migracijos ir judrumo slopinimo procesai,
+atsakas į metalų jonus (metalotioneinai MT1X, MT2A), tarpląstelinio matrikso organizacija ir
+raumenų adaptacija, kurie svarbūs lygiųjų raumenų ląstelių funkcijai.
+
+Sumažėję genai praturtinti morfogenezės ir „aksonų nukreipimo“ procesais, GPCR signaliniu
+keliu ir kraujagyslių vystymusi. „Neuroniniai“ GO terminai nereiškia neuronų funkcijos:
+juose esantys genai (pvz., semaforinai, efrinai) reguliuoja ląstelių formą, migraciją ir
+citoskeletą ir kituose audiniuose.
+
+Vizualizacijos: dotplot palygina up ir down grupes (taško dydis – GeneRatio, spalva –
+p.adjust); emapplot rodo, kad padidėjusių genų procesai sudaro kelias susijusių terminų
+grupes (hormonų atsakas ir raumenys, migracijos slopinimas ir metalai, tarpląstelinis
+matriksas); barplot rodo genų skaičių reikšmingiausiuose procesuose.
+
