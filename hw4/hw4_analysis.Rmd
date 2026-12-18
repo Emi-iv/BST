@@ -67,3 +67,28 @@ meta["GSM1275872", "treatment_checked"] <- "alb_dex"
 meta["GSM1275873", "treatment_checked"] <- "alb"
 meta[, c("donor", "treatment", "treatment_checked")]
 ```
+# 1. Duomenų integracija ir apžvalga
+
+## 1.1 HW3 featureCounts rezultatai
+
+```{r hw3-featurecounts}
+# comment.char = "#" -> praleidžia 1 eilutę (featureCounts komanda prasideda #)
+fc <- read.delim("data/hw3/counts.txt", comment.char = "#", check.names = FALSE)
+dim(fc)
+# GENCODE turi Y chromosomos PAR regionų kopijas (ID baigiasi _PAR_Y) - pašalinu,
+# kitaip nukirpus versiją atsirastų pasikartojantys ID
+fc <- fc[!grepl("_PAR_Y", fc$Geneid), ]
+
+# 7 - 10 stulpeliai = skaičiai (1 - 6: Geneid, Chr, Start, End, Strand, Length)
+fc_mat <- as.matrix(fc[, 7:10])
+
+# Nukerpu ID versiją: "ENSG00000096060.17" -> "ENSG00000096060"
+# sub(šablonas, kuo pakeisti, tekstas); "\\..*" = taškas ir viskas po jo
+rownames(fc_mat) <- sub("\\..*", "", fc$Geneid)
+
+# Stulpelių vardai: "results/mapped/SRR1039508.bam" -> "SRR1039508"
+colnames(fc_mat) <- sub("results/mapped/(SRR[0-9]+)\\.bam", "\\1", colnames(fc_mat))
+
+head(fc_mat)
+colSums(fc_mat) / 1e6 # priskirta porų, mln. (turi sutapti su HW3 summary)
+```
