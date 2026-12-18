@@ -310,3 +310,28 @@ ggplot(pca_data, aes(PC1, PC2, colour = donor, shape = method)) +
        colour = "Donoras", shape = "Metodas") +
   theme_bw()
 ```
+```{r pca-provided}
+# PCA tik pateiktai matricai (16 mėginių), kad matytųsi biologiniai veiksniai be metodo efekto
+vsd_prov <- vsd_all[, meta_all$method == "provided"]
+pca_prov <- plotPCA(vsd_prov, intgroup = c("treatment", "donor"), ntop = 500, returnData = TRUE)
+pv_prov  <- round(100 * attr(pca_prov, "percentVar"), 1)
+pv_prov
+
+ggplot(pca_prov, aes(PC1, PC2, colour = treatment, shape = donor)) +
+  geom_point(size = 3) +
+  labs(title = "PCA: tik pateikta matrica (16 mėginių)",
+       x = paste0("PC1: ", pv_prov[1], "% variacijos"),
+       y = paste0("PC2: ", pv_prov[2], "% variacijos"),
+       colour = "Poveikis", shape = "Donoras") +
+  theme_bw()
+```
+INTERPRETACIJA: 
+**Kaip grupuojasi mėginiai.** Visų 24 profilių PCA ir koreliacijų heatmap mėginiai pirmiausia grupuojasi pagal kiekybinio įvertinimo metodą: susidaro trys atskiros grupės (pateikta matrica, mano featureCounts, mano kallisto). Metodo viduje mėginiai grupuojasi pagal deksametazono buvimą ir donorą: heatmap'e poras sudaro to paties donoro control + alb ir dex + alb_dex mėginiai. Tai patvirtina ir pataisytas etiketes (pvz., GSM1275868 poroje su GSM1275867, o GSM1275869 – su GSM1275866).
+
+**Kokie veiksniai paaiškina didžiausius skirtumus. PC1 ir PC2 dalis.** Visų 24 profilių PCA PC1 (65,9 %) ir PC2 (15,4 %) lemia metodas: PC1 atskiria pateiktą matricą nuo mano HW3 duomenų, PC 2 – featureCounts nuo kallisto. Atlikus PCA tik su pateikta matrica (16 mėginių), PC1 (41,3 %) atskiria mėginius su deksametazonu ir be jo, o PC2 (28,0 %) – donorus (labiausiai išsiskiria N080611 ir N061011). Albuterolio poveikis beveik nematomas: alb mėginiai yra šalia savo donoro kontrolės, alb_dex – šalia dex.
+
+**Galimos išskirtys.** Išskirčių nėra: kiekvienas mėginys yra ten, kur tikimasi pagal donorą ir deksametazono buvimą, o visos koreliacijos > 0,9. Prieš tai pastebėtas neatitikimas (GSM1275868/69, GSM1275872/73) yra metaduomenų, o ne pačių duomenų problema; pataisius etiketes šie mėginiai grupuojasi teisingai.
+
+**Kaip metodai veikia rezultatus.** Metodo efektas yra sisteminis (batch): skirtingos darbo eigos (anotacija, sulyginimas, dviprasmių skaitinių tvarkymas) kai kuriuos genus skaičiuoja sistemingai skirtingai, todėl kartu analizuojant duomenis iš skirtingų šaltinių metodo skirtumai nustelbia biologinius. Metodo viduje biologinis signalas išlieka toks pat (dex ir kontrolė atsiskiria visais trimis metodais).
+
+**Išvados apie duomenų kokybę.** Duomenys yra geros kokybės ir nuoseklūs: visi trys metodai tam pačiam mėginiui duoda labai panašius rezultatus (Spearman 0,95–0,97), biologiniai veiksniai (deksametazonas, donoras) aiškiai matomi, išskirčių nėra. Tačiau duomenų iš skirtingų kiekybinio įvertinimo darbo eigų negalima tiesiog sujungti vienai analizei – tam reikėtų pataisyti batch efektą arba visus mėginius apdoroti ta pačia darbo eiga.
