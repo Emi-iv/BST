@@ -95,8 +95,7 @@ colSums(fc_mat) / 1e6 # priskirta porų, mln. (turi sutapti su HW3 summary)
 ## 1.2 HW3 kallisto rezultatai (tximport)
 
 kallisto įvertino transkriptų raišką, todėl tximport sumuoja ją iki genų lygio. Tam reikia
-lentelės transkriptas -> genas (tx2gene). GENCODE transkripto pavadinime yra ir geno ID
-(antras laukas po |), todėl tx2gene sudarau iš jo.
+lentelės transkriptas -> genas (tx2gene). GENCODE transkripto pavadinime yra ir geno ID (antras laukas po |), todėl tx2gene sudarau iš jo.
 Transkriptų skaičiai -> pagal pavadinimą sužinome, kuriam genui priklauso kiekvienas transkriptas -> tximport juos sudeda -> gauname genų lentelę, tokią kaip featureCounts.
 ```{r hw3-kallisto}
 hw3_samples <- c("SRR1039508", "SRR1039509", "SRR1039512", "SRR1039514")
@@ -261,3 +260,53 @@ INTERPRETACCIJA: Visi trys metodai tiems patiems mėginiams duoda labai panašiu
 Aptiktų genų skaičius: featureCounts ~17,6–18,3 tūkst., pateikta ~18,7–19,3 tūkst., kallisto ~19,0–19,8 tūkst. Iš 100 labiausiai ekspresuojamų genų sutampa 88–97, o Spearman koreliacija tarp metodų 0,95–0,97. Taškinėse diagramose dideli skaičiai išsidėstę palei y = x liniją, o didžiausia sklaida mažai ekspresuojamuose genuose.
 
 Pagrindinė skirtumų priežastis: skirtingas dviprasmių skaitinių tvarkymas: featureCounts atmeta skaitinius, kurie tinka kelioms genomo vietoms ar keliems persidengiantiems genams (HW3 tai sudarė ~17–19 % porų), o kallisto juos tikimybiškai paskirsto tarp transkriptų. Todėl kallisto priskiria daugiau skaitinių ir daugiau genų gauna nedidelį teigiamą skaičių. Pateikta matrica gauta kita darbo eiga (kita anotacija ir nustatymai), todėl jos skaičiai taip pat šiek tiek skiriasi. Kadangi skirtumai daugiausia susiję su mažai ekspresuojamais genais, o bibliotekos dydžio skirtumus pašalina normalizavimas, metodai tarpusavyje dera.
+
+## 1.5 Normalizavimas, koreliacijos ir PCA
+
+Prieš PCA ir koreliacijas skaičius transformuoju VST (variance stabilizing transformation): ji pašalina bibliotekos dydžio įtaką ir sumažina labai ekspresuojamų genų dominavimą. Paliekami genai, turintys >= 10 skaitinių bent 4 profiliuose.
+
+```{r vst-all}
+# DESeq2 objektas: skaičiai + metaduomenys; design ~ 1 (jokių grupių tik apžvalgai)
+dds_all <- DESeqDataSetFromMatrix(countData = all_counts, colData = meta_all, design = ~ 1)
+
+# Filtras: genas paliekamas, jei bent 4 profiliuose turi >= 10 skaitinių
+dds_all <- dds_all[rowSums(counts(dds_all) >= 10) >= 4, ]
+nrow(dds_all)
+
+# blind = TRUE: transformacija nežino grupių (teisinga kokybės apžvalgai)
+vsd_all <- vst(dds_all, blind = TRUE)
+```
+
+```{r cor-heatmap, fig.width=10, fig.height=9}
+# Kiekvienos mėginių poros Pearson koreliacija (24 x 24 lentelė)
+cor_mat <- cor(assay(vsd_all), method = "pearson")
+
+# annotation_col: spalvotos juostos virš stulpelių (metodas, poveikis, donoras)
+pheatmap(cor_mat,
+         annotation_col = meta_all[, c("method", "treatment", "donor")],
+         main = "Mėginių koreliacija (Pearson, VST, visi 24 profiliai)")
+```
+
+```{r pca-all}
+# PCA iš 500 kintamiausių genų; returnData = TRUE -> duomenys savam ggplot
+pca_data <- plotPCA(vsd_all, intgroup = c("method", "treatment", "donor"),
+                    ntop = 500, returnData = TRUE)
+pv <- round(100 * attr(pca_data, "percentVar"), 1)   # kiek % variacijos paaiškina PC1, PC2
+pv
+
+ggplot(pca_data, aes(PC1, PC2, colour = treatment, shape = method)) +
+  geom_point(size = 3) +
+  labs(title = "PCA: visi 24 profiliai, spalva pagal poveikį",
+       x = paste0("PC1: ", pv[1], "% variacijos"),
+       y = paste0("PC2: ", pv[2], "% variacijos"),
+       colour = "Poveikis", shape = "Metodas") +
+  theme_bw()
+
+ggplot(pca_data, aes(PC1, PC2, colour = donor, shape = method)) +
+  geom_point(size = 3) +
+  labs(title = "PCA: visi 24 profiliai, spalva pagal donorą",
+       x = paste0("PC1: ", pv[1], "% variacijos"),
+       y = paste0("PC2: ", pv[2], "% variacijos"),
+       colour = "Donoras", shape = "Metodas") +
+  theme_bw()
+```
