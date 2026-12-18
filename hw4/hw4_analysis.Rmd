@@ -92,3 +92,39 @@ colnames(fc_mat) <- sub("results/mapped/(SRR[0-9]+)\\.bam", "\\1", colnames(fc_m
 head(fc_mat)
 colSums(fc_mat) / 1e6 # priskirta porų, mln. (turi sutapti su HW3 summary)
 ```
+## 1.2 HW3 kallisto rezultatai (tximport)
+
+kallisto įvertino transkriptų raišką, todėl tximport sumuoja ją iki genų lygio. Tam reikia
+lentelės transkriptas -> genas (tx2gene). GENCODE transkripto pavadinime yra ir geno ID
+(antras laukas po |), todėl tx2gene sudarau iš jo.
+Transkriptų skaičiai -> pagal pavadinimą sužinome, kuriam genui priklauso kiekvienas transkriptas -> tximport juos sudeda -> gauname genų lentelę, tokią kaip featureCounts.
+```{r hw3-kallisto}
+hw3_samples <- c("SRR1039508", "SRR1039509", "SRR1039512", "SRR1039514")
+
+# file.path sujungia kelio dalis: data/hw3/kallisto/SRR1039508/abundance.tsv
+files <- file.path("data/hw3/kallisto", hw3_samples, "abundance.tsv")
+names(files) <- hw3_samples # vardai taps stulpelių vardais
+all(file.exists(files)) # TRUE = visi 4 failai rasti
+
+# Transkriptų ID, pvz. "ENST00000456328.2|ENSG00000290825.2|...|DDX11L2-202|..."
+tx_ids <- read.delim(files[1])$target_id
+head(tx_ids, 2)
+
+# strsplit(..., "\\|") suskaido per "|"; sapply(..., `[`, 2) paima 2-ą dalį (geno ID);
+# sub() nukerpa versiją
+tx2gene <- data.frame(
+  tx   = tx_ids,
+  gene = sub("\\..*", "", sapply(strsplit(tx_ids, "\\|"), `[`, 2))
+)
+head(tx2gene, 3)
+
+# type = "kallisto" tximport žino abundance.tsv stulpelius (est_counts, tpm, ...)
+txi <- tximport(files, type = "kallisto", tx2gene = tx2gene)
+names(txi) # counts, abundance (TPM), length
+
+# est_counts yra trupmenos (kallisto dalina dviprasmius skaitinius) -> suapvalinu
+ks_mat <- round(txi$counts)
+dim(ks_mat)
+head(ks_mat)
+colSums(ks_mat) / 1e6                # pseudo-sulygintų porų suma, mln.
+```
