@@ -41,3 +41,29 @@ dim(counts) # genai x mėginiai
 all(colnames(counts) == meta$sample) # TRUE = tvarka sutampa
 table(meta$donor, meta$treatment) # mėginių skaičius grupėse
 ```
+
+## 0.1 Mėginių sąlygų patikrinimas
+
+Sąlygas paėmiau iš GEO aprašymų ir patikrinau duomenimis: deksametazonu paveikti mėginiai turi turėti aukštą žinomų gliukokortikoidų indukuojamų genų (FKBP5, ZBTB16, TSC22D3, PER1; Himes ir kt., 2014) raišką, o to paties donoro mėginiai turi rodyti tą pačią lytį (XIST – moterų, RPS4Y1 vyrų).
+
+```{r check-markers}
+# Genų vardas -> Entrez ID (matricoje eilutės pavadintos Entrez ID)
+marker_symbols <- c("FKBP5", "ZBTB16", "TSC22D3", "PER1", "XIST", "RPS4Y1")
+marker_ids <- mapIds(org.Hs.eg.db, keys = marker_symbols, keytype = "SYMBOL",
+                     column = "ENTREZID")
+marker_ids
+
+marker_table <- t(counts[marker_ids, ]) # t() = transponuoti: mėginiai -> eilutės
+colnames(marker_table) <- marker_symbols
+cbind(meta[, c("donor", "treatment")], marker_table)
+```
+INTERPRETACIJA: visų donoro N061011 mėginių XIST raiška aukšta, o RPS4Y1 ~ 0 moterys. Kiti trys donorai - vyrai. Kiekvieno donoro mėginiai rodo vienodą lytį, todėl mėginiai teisingai priskirti donorams. Donorų N61311 ir N061011 mėginiuose pažymėta dex ir alb_dex, gliokortikoidų markerių raiška 10-100 kartų didesnė nei kontrolėje kaip ir tikėtasi. Tačiau donorų N052611 ir N080611 aukšti markeriai yra mėginiuose pažymėtuose alb (GSM1275868, GSM1275872), o mėginiai, pažymėti alb_dex (GSM1275869, GSM1275873), turi beveik kontrolės lygį. Tai rodo, kadšių mėginių alb ir alb_dex etiketės greičiausiai sukeistos. Tą patį matauir savo HW3 duomenyse: SRR1039514 (GSM1275868) featureCounts FKBP5 = 8 086.Toliau 1 dalyje naudojau pataisytas etiketes ('treatment_checked'). Kontrolės ir dex mėginiai naudojami 2 daliai su GEO sutampa.
+```{r fix-labels}
+# Pataisytos etiketės pagal deksametazono markerius (GEO etiketės lieka stulpelyje treatment)
+meta$treatment_checked <- meta$treatment
+meta["GSM1275868", "treatment_checked"] <- "alb_dex"
+meta["GSM1275869", "treatment_checked"] <- "alb"
+meta["GSM1275872", "treatment_checked"] <- "alb_dex"
+meta["GSM1275873", "treatment_checked"] <- "alb"
+meta[, c("donor", "treatment", "treatment_checked")]
+```
