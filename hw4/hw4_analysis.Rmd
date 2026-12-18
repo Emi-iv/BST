@@ -128,3 +128,136 @@ dim(ks_mat)
 head(ks_mat)
 colSums(ks_mat) / 1e6                # pseudo-sulygintų porų suma, mln.
 ```
+## 1.3 Ensembl ID -> Entrez ID ir bendra matrica
+
+Pateikta matrica naudoja Entrez ID, mano HW3 lentelės – Ensembl ID, todėl juos konvertuoju
+su org.Hs.eg.db. Jei keli Ensembl ID atitinka tą patį Entrez ID, jų skaičius sudedu.
+
+```{r merge}
+# Funkcija: Ensembl -> Entrez
+ens_to_entrez <- function(mat) { # mapIds(duomenų bazė, ką konvertuoti, iš kokio tipo, į kokį tipą)
+  ids <- mapIds(org.Hs.eg.db, keys = rownames(mat), keytype = "ENSEMBL",
+                column = "ENTREZID", multiVals = "first")
+  keep <- !is.na(ids) # genai be Entrez ID išmetami
+  rowsum(mat[keep, , drop = FALSE], group = ids[keep]) # sudeda eilutes su tuo pačiu ID
+}
+
+fc_e <- ens_to_entrez(fc_mat)
+ks_e <- ens_to_entrez(ks_mat)
+dim(fc_e); dim(ks_e)
+
+# Stulpelių vardai, kad būtų aišku, kuris metodas
+colnames(fc_e) <- paste0(colnames(fc_e), "_fc")
+colnames(ks_e) <- paste0(colnames(ks_e), "_kallisto")
+
+# Genai, esantys visose trijose lentelėse
+common <- Reduce(intersect, list(rownames(counts), rownames(fc_e), rownames(ks_e)))
+length(common)
+
+# Bendra lentelė: 16 pateiktų + 4 featureCounts + 4 kallisto = 24 stulpeliai
+all_counts <- cbind(as.matrix(counts[common, ]), fc_e[common, ], ks_e[common, ])
+dim(all_counts)
+
+# Metaduomenys visiems 24 profiliams
+run2gsm <- setNames(meta$sample, meta$hw3_run) # "žodynas": SRR -> GSM
+hw3_meta <- function(suffix, method) {
+  gsm <- run2gsm[hw3_samples]
+  data.frame(sample    = paste0(hw3_samples, suffix),
+             donor     = meta[gsm, "donor"],
+             treatment = meta[gsm, "treatment_checked"],
+             method    = method)
+}
+meta_all <- rbind(
+  data.frame(sample = meta$sample, donor = meta$donor,
+             treatment = meta$treatment_checked, method = "provided"),
+  hw3_meta("_fc", "featureCounts_HW3"),
+  hw3_meta("_kallisto", "kallisto_HW3")
+)
+rownames(meta_all) <- meta_all$sample
+all(colnames(all_counts) == rownames(meta_all)) # TRUE = tvarka sutampa
+meta_all
+write.csv(meta_all, "results/metadata_all24.csv", row.names = FALSE)
+```
+## 1.4 Kiekybinių metodų palyginimas
+
+Lyginu tuos pačius 4 biologinius mėginius, gautus trimis būdais: pateikta matrica,
+mano featureCounts ir mano kallisto (visi – tie patys 28 047 genai).
+
+```{r compare-methods}
+# Kuriam biologiniam mėginiui (GSM) priklauso kiekvienas stulpelis
+# HW3 stulpeliams:"SRR1039508_fc" -> "SRR1039508" -> GSM1275862
+gsm_of <- ifelse(meta_all$method == "provided",
+                 meta_all$sample,
+                 run2gsm[sub("_.*", "", meta_all$sample)])
+
+qc <- data.frame(
+  sample   = colnames(all_counts),
+  gsm      = gsm_of,
+  method   = meta_all$method,
+  lib_size = colSums(all_counts) / 1e6, # skaitinių suma, mln.
+  detected = colSums(all_counts > 0) # kiek genų turi > 0 (TRUE = 1)
+)
+
+# Paliekame tik 4 mano mėginius, kurie turi visus 3 metodus
+qc_hw3 <- qc %>% filter(gsm %in% run2gsm[hw3_samples])
+qc_hw3
+
+ggplot(qc_hw3, aes(x = gsm, y = lib_size, fill = method)) +
+  geom_col(position = "dodge") + # stulpeliai šalia vienas kito
+  labs(title = "Bibliotekos dydis pagal kiekybinio įvertinimo metodą",
+       x = "Mėginys", y = "Priskirtų skaitinių suma, mln.", fill = "Metodas") +
+  theme_bw()
+
+ggplot(qc_hw3, aes(x = gsm, y = detected, fill = method)) +
+  geom_col(position = "dodge") +
+  labs(title = "Aptiktų genų skaičius (skaičius > 0) pagal metodą",
+       x = "Mėginys", y = "Genų skaičius", fill = "Metodas") +
+  theme_bw()
+```
+
+**Labiausiai ekspresuojamų genų sutapimas** (top 100 genų kiekviename profilyje):
+
+```{r top-genes}
+# Funkcija: n genų su didžiausiais skaičiais
+top_n_genes <- function(x, n = 100) names(sort(x, decreasing = TRUE))[1:n]
+
+overlap <- sapply(hw3_samples, function(s) {
+  p <- top_n_genes(all_counts[, run2gsm[s]])               # pateikta
+  f <- top_n_genes(all_counts[, paste0(s, "_fc")])         # featureCounts
+  k <- top_n_genes(all_counts[, paste0(s, "_kallisto")])   # kallisto
+  c(provided_vs_fc       = length(intersect(p, f)),        # kiek iš 100 sutampa
+    provided_vs_kallisto = length(intersect(p, k)),
+    fc_vs_kallisto       = length(intersect(f, k)))
+})
+overlap
+```
+
+**Genų lygio sutapimas tame pačiame mėginyje** (SRR1039508):
+
+```{r scatter-methods, fig.width=10, fig.height=4}
+s <- "SRR1039508"
+# log2(x + 1): +1, kad log(0) nebūtų -Inf
+df <- data.frame(provided = log2(all_counts[, run2gsm[s]] + 1),
+                 fc       = log2(all_counts[, paste0(s, "_fc")] + 1),
+                 kallisto = log2(all_counts[, paste0(s, "_kallisto")] + 1))
+cor(df, method = "spearman") # koreliacija tarp metodų (1 = idealus sutapimas)
+
+p1 <- ggplot(df, aes(provided, fc)) +
+  geom_point(alpha = 0.2, size = 0.5) +
+  geom_abline(colour = "red") + # raudona linija y = x (idealus sutapimas)
+  labs(title = "Pateikta vs featureCounts (SRR1039508)",
+       x = "Pateikta, log2(skaičius+1)", y = "featureCounts, log2(skaičius+1)") +
+  theme_bw()
+p2 <- ggplot(df, aes(fc, kallisto)) +
+  geom_point(alpha = 0.2, size = 0.5) +
+  geom_abline(colour = "red") +
+  labs(title = "featureCounts vs kallisto (SRR1039508)",
+       x = "featureCounts, log2(skaičius+1)", y = "kallisto, log2(skaičius+1)") +
+  theme_bw()
+gridExtra::grid.arrange(p1, p2, ncol = 2) # du grafikai šalia
+```
+INTERPRETACCIJA: Visi trys metodai tiems patiems mėginiams duoda labai panašius rezultatus. Bibliotekos dydis visuose mėginiuose yra featureCounts < kallisto ~ pateikta matrica (featureCounts ~10 % mažesnis), tačiau mėginių tarpusavio santykis išlieka toks pat.
+
+Aptiktų genų skaičius: featureCounts ~17,6–18,3 tūkst., pateikta ~18,7–19,3 tūkst., kallisto ~19,0–19,8 tūkst. Iš 100 labiausiai ekspresuojamų genų sutampa 88–97, o Spearman koreliacija tarp metodų 0,95–0,97. Taškinėse diagramose dideli skaičiai išsidėstę palei y = x liniją, o didžiausia sklaida mažai ekspresuojamuose genuose.
+
+Pagrindinė skirtumų priežastis: skirtingas dviprasmių skaitinių tvarkymas: featureCounts atmeta skaitinius, kurie tinka kelioms genomo vietoms ar keliems persidengiantiems genams (HW3 tai sudarė ~17–19 % porų), o kallisto juos tikimybiškai paskirsto tarp transkriptų. Todėl kallisto priskiria daugiau skaitinių ir daugiau genų gauna nedidelį teigiamą skaičių. Pateikta matrica gauta kita darbo eiga (kita anotacija ir nustatymai), todėl jos skaičiai taip pat šiek tiek skiriasi. Kadangi skirtumai daugiausia susiję su mažai ekspresuojamais genais, o bibliotekos dydžio skirtumus pašalina normalizavimas, metodai tarpusavyje dera.
