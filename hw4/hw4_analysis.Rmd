@@ -335,3 +335,79 @@ INTERPRETACIJA:
 **Kaip metodai veikia rezultatus.** Metodo efektas yra sisteminis (batch): skirtingos darbo eigos (anotacija, sulyginimas, dviprasmių skaitinių tvarkymas) kai kuriuos genus skaičiuoja sistemingai skirtingai, todėl kartu analizuojant duomenis iš skirtingų šaltinių metodo skirtumai nustelbia biologinius. Metodo viduje biologinis signalas išlieka toks pat (dex ir kontrolė atsiskiria visais trimis metodais).
 
 **Išvados apie duomenų kokybę.** Duomenys yra geros kokybės ir nuoseklūs: visi trys metodai tam pačiam mėginiui duoda labai panašius rezultatus (Spearman 0,95–0,97), biologiniai veiksniai (deksametazonas, donoras) aiškiai matomi, išskirčių nėra. Tačiau duomenų iš skirtingų kiekybinio įvertinimo darbo eigų negalima tiesiog sujungti vienai analizei – tam reikėtų pataisyti batch efektą arba visus mėginius apdoroti ta pačia darbo eiga.
+
+# 2. Diferencinė raiška: deksametazonas vs kontrolė
+
+**Biologinis klausimas:** kurių genų raiška kvėpavimo takų lygiųjų raumenų ląstelėse statistiškai reikšmingai pasikeičia po 18 val. poveikio 1 µM deksametazonu, palyginus su negydytomis ląstelėmis? Modelis ~ treatment neatsižvelgia į donorą (kaip reikalauja užduotis), todėl lyginami tiesiog grupių vidurkiai.
+
+```{r deseq2}
+# 1)Tik kontrolės ir dex mėginiai (šiems GEO etiketės teisingos)
+meta_dex <- meta %>% filter(treatment %in% c("control", "dex"))
+rownames(meta_dex) <- meta_dex$sample
+counts_dex <- counts[, meta_dex$sample] # tie patys mėginiai ta pačia tvarka
+
+# factor su levels: PIRMAS lygis = atskaitos grupė (reference)
+#todėl log2FoldChange = log2(dex / control)
+meta_dex$treatment <- factor(meta_dex$treatment, levels = c("control", "dex"))
+meta_dex[, c("donor", "treatment")]
+
+# 2) DESeq2 objektas: dizainas ~ treatment (tik poveikis, be donoro)
+# (jei reikėtų atsižvelgti į donorą: design = ~ donor + treatment)
+dds <- DESeqDataSetFromMatrix(countData = counts_dex, colData = meta_dex,
+                              design = ~ treatment)
+
+# 3) Filtras: genas paliekamas, jei bent 4 mėginiuose (= grupės dydis) turi >= 10 skaitinių
+dds <- dds[rowSums(counts(dds) >= 10) >= 4, ]
+nrow(dds)
+
+# 4) DESeq(): normalizavimas -> dispersijos -> modelis -> Wald testas
+dds <- DESeq(dds)
+sizeFactors(dds) # normalizavimo daugikliai kiekvienam mėginiui
+resultsNames(dds) # koeficientų pavadinimai
+
+# 5) Rezultatai: contrast = c(faktorius, KAS lyginama, SU KUO lyginama)
+# alpha = 0.05 – padj riba, pagal kurią optimizuojamas filtravimas
+res <- results(dds, contrast = c("treatment", "dex", "control"), alpha = 0.05)
+summary(res)
+
+# 6) log2FC sutraukimas (apeglm): triukšmingi mažai ekspresuojamų genų log2FC
+# priartinami prie 0. Naudoju vizualizacijai; DEG atrankai – originalūs log2FC ir padj
+res_shr <- lfcShrink(dds, coef = "treatment_dex_vs_control", type = "apeglm")
+```
+
+**res stulpeliai:** baseMean – vidutinė normalizuota raiška; log2FoldChange –
+log2(dex / kontrolė); lfcSE – jo standartinė paklaida; stat – Wald statistika
+(log2FC / lfcSE); pvalue – p reikšmė; padj – Benjamini-Hochberg pataisyta p reikšmė (FDR).
+
+```{r deg-table}
+# Rezultatai -> lentelė su genų vardais
+res_df <- as.data.frame(res) %>%
+  rownames_to_column("entrez") %>%                       # eilučių vardai -> stulpelis
+  mutate(symbol = mapIds(org.Hs.eg.db, keys = entrez, keytype = "ENTREZID",
+                         column = "SYMBOL", multiVals = "first"),
+         log2FC_shrunk = res_shr[entrez, "log2FoldChange"]) %>%
+  arrange(padj)                                          # nuo reikšmingiausio
+
+# DEG kriterijai: padj < 0.05 (FDR 5 %) ir |log2FC| > 1 (bent 2 kartų pokytis)
+padj_cut <- 0.05
+lfc_cut  <- 1
+res_df <- res_df %>%
+  mutate(DEG = case_when(
+    padj < padj_cut & log2FoldChange >  lfc_cut ~ "up",
+    padj < padj_cut & log2FoldChange < -lfc_cut ~ "down",
+    TRUE ~ "ns"))                                        # kiti – nereikšmingi
+table(res_df$DEG)
+
+write.csv(res_df, "results/DESeq2_dex_vs_control_all.csv", row.names = FALSE)
+write.csv(filter(res_df, DEG != "ns"), "results/DESeq2_dex_vs_control_DEGs.csv",
+          row.names = FALSE)
+
+# 20 reikšmingiausių DEG
+res_df %>% filter(DEG != "ns") %>%
+  select(symbol, baseMean, log2FoldChange, padj, DEG) %>%
+  head(20)
+```
+INTERPRETACIJA:
+Po filtravimo ištirta 16 802 genų. Size factors (0,69–1,30) rodo, kad mėginių sekoskaitos gylis skiriasi iki ~2 kartų – DESeq2 tai pataiso normalizuodamas. Esant padj < 0,05, deksametazonas pakeitė 3 220 genų raišką (1 821 padidėjo, 1 399 sumažėjo), o 31 genas pašalintas kaip turintis išskirčių (Cook's distance) 
+
+DEG atrinkau pagal du kriterijus: padj < 0,05 (Benjamini-Hochberg pataisa daugybiniam testavimui; klaidingų atradimų dalis <= 5 %) ir |log2FC| > 1 (bent 2 kartų pokytis), kad liktų ne tik statistiškai, bet ir biologiškai reikšmingi pokyčiai. Taip gauti 884 DEG: 477 padidėję ir 407 sumažėję. Tarp reikšmingiausių yra klasikiniai gliukokortikoidų taikiniai FKBP5 (log2FC = 3,9), PER1 (3,2) ir DUSP1 (3,0), taip pat metalotioneinai MT1X ir MT2A tai patvirtina, kad analizė aptinka laukiamą deksametazono poveikį.
